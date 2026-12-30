@@ -1,0 +1,187 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #fdfbf7;
+    color: #5b4636;
+    overflow-x: hidden;
+    font-feature-settings: 'ss01' on, 'cv11' on;
+  }
+
+  ::selection {
+    background-color: #fbcfe8;
+    color: #5b4636;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+
+  input,
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  /* Scrollbar discreta para las listas del tablero en vivo */
+  .scrollbar-suave {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 175, 55, 0.45) transparent;
+  }
+
+  .scrollbar-suave::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-suave::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-suave::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgba(212, 175, 55, 0.45);
+  }
+
+  .scrollbar-suave::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(212, 175, 55, 0.7);
+  }
+
+  /* Sombra de texto suave para el tablero proyectado */
+  .sombra-titulo {
+    text-shadow: 0 2px 18px rgba(212, 175, 55, 0.22);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+ *  TABLERO DE RESULTADOS (/resultados)
+ *  En pantallas grandes (16:9) ocupa exactamente el alto visible;
+ *  en móvil/tablet se apila con scroll normal.
+ * ═══════════════════════════════════════════════════════════════ */
+
+.tablero-resultados {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: hidden;
+  background-color: #fdfbf7;
+}
+
+@media (min-width: 1024px) {
+  .tablero-resultados {
+    height: 100svh;
+    max-height: 100svh;
+  }
+
+  .tablero-resultados--libre {
+    overflow-y: auto;
+  }
+}
+
+.tablero-fondo {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 8% 8%, rgba(224, 242, 254, 0.95), transparent 46%),
+    radial-gradient(ellipse at 92% 10%, rgba(252, 231, 243, 0.95), transparent 46%),
+    radial-gradient(ellipse at 50% 110%, rgba(247, 238, 219, 0.85), transparent 55%),
+    linear-gradient(180deg, #fdfbf7 0%, #fffbf6 52%, #fdfbf7 100%);
+}
+
+.tablero-fondo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  background-image: radial-gradient(#d4af37 1px, transparent 1px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(ellipse at center, black, transparent 78%);
+  mask-image: radial-gradient(ellipse at center, black, transparent 78%);
+}
+
+/* Marco dorado fino alrededor de la pantalla de proyección */
+.marco-proyeccion {
+  pointer-events: none;
+  position: absolute;
+  inset: clamp(0.55rem, 1vw, 1.1rem);
+  z-index: 0;
+  border-radius: clamp(1.25rem, 2vw, 2rem);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+}
+
+.marco-proyeccion::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: inherit;
+  border: 1px solid rgba(212, 175, 55, 0.2);
+}
+
+/* Animación de aparición de filas nuevas en las listas */
+@keyframes fila-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.fila-voto {
+  animation: fila-entrada 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* En pantallas de proyección grandes ajustamos tamaños con clamp */
+@media (min-width: 1024px) and (min-height: 640px) {
+  .resultado-titulo {
+    font-size: clamp(2.2rem, 3.6vw, 4rem);
+    line-height: 1;
+  }
+
+  .resultado-panel {
+    border-radius: clamp(1.5rem, 2vw, 2.5rem);
+  }
+}
+
+/* En pantallas de proyección muy bajas permitimos scroll para no cortar datos */
+@media (min-width: 1024px) and (max-height: 620px) {
+  .tablero-resultados {
+    height: auto;
+    max-height: none;
+    min-height: 100svh;
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

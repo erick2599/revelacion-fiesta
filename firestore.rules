@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// ════════════════════════════════════════════════════════════════════
+//  Reglas de seguridad de Cloud Firestore · Gender Reveal Ositos
+//
+//  Colección: votos/{votoId}
+//    - nombre:    string (1 a 40 caracteres)
+//    - apellido:  string (1 a 40 caracteres)
+//    - eleccion:  "nino" | "nina"
+//    - createdAt: timestamp igual a request.time (serverTimestamp)
+//
+//  Los invitados pueden leer y crear votos, pero nadie puede editar ni
+//  borrar documentos desde la aplicación. Cualquier otra ruta queda
+//  denegada por defecto.
+// ════════════════════════════════════════════════════════════════════
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /votos/{votoId} {
+      // Cualquier persona con el enlace puede ver los votos (tablero en vivo).
+      allow read: if true;
+
+      // Solo se permite crear un voto nuevo con los campos exactos y válidos.
+      allow create: if request.resource.data.keys().hasOnly([
+          'nombre',
+          'apellido',
+          'eleccion',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'nombre',
+          'apellido',
+          'eleccion',
+          'createdAt'
+        ])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.trim().size() >= 1
+        && request.resource.data.nombre.trim().size() <= 40
+        && request.resource.data.apellido is string
+        && request.resource.data.apellido.trim().size() >= 1
+        && request.resource.data.apellido.trim().size() <= 40
+        && request.resource.data.eleccion is string
+        && request.resource.data.eleccion in ['nino', 'nina']
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time;
+
+      // Un voto es definitivo: no se puede modificar ni eliminar.
+      allow update, delete: if false;
+    }
+
+    // Cualquier otra colección o documento queda bloqueado por defecto.
+  }
+}
