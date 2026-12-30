@@ -102,6 +102,120 @@ export function lanzarConfettiApertura() {
   }, 230);
 }
 
+/* ──────────────────────────────────────────────────────────────
+ *  Revelación final (tablero /resultados)
+ * ────────────────────────────────────────────────────────────── */
+
+const COLORES_REVELACION_NINO = ['#60A5FA', '#3B82F6', '#93C5FD', '#FFFFFF'];
+const COLORES_REVELACION_NINA = ['#F472B6', '#EC4899', '#F9A8D4', '#FFFFFF'];
+
+/** Limpia inmediatamente todo el confeti que siga en pantalla. */
+export function limpiarConfetti(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    confetti.reset();
+  } catch {
+    // Si canvas-confetti aún no ha creado su lienzo, no hay nada que limpiar.
+  }
+}
+
+/**
+ * Lanza una ráfaga continua de confeti desde ambos lados de la pantalla
+ * durante `duracionMs` (5 segundos por defecto) usando la paleta del equipo:
+ *  - Azul:  ['#60A5FA', '#3B82F6', '#93C5FD', '#FFFFFF']
+ *  - Rosa:  ['#F472B6', '#EC4899', '#F9A8D4', '#FFFFFF']
+ *
+ * Devuelve una función para detener la generación de nuevas ráfagas.
+ */
+export function iniciarConfettiRevelacion(eleccion: Eleccion, duracionMs = 5000): () => void {
+  if (typeof window === 'undefined' || prefiereMovimientoReducido()) return () => undefined;
+
+  const colores = eleccion === 'nino' ? COLORES_REVELACION_NINO : COLORES_REVELACION_NINA;
+  const formas = obtenerFormas();
+  const formasConfeti: confetti.Shape[] =
+    formas.length > 0 ? [...formas, 'circle', 'square'] : ['circle', 'square'];
+
+  let activo = true;
+  let intervalo: number | null = null;
+  let fin: number | null = null;
+
+  const rafagaLados = () => {
+    if (!activo) return;
+
+    // Cañón izquierdo → hacia la derecha y arriba
+    void confetti({
+      particleCount: 34,
+      angle: 58,
+      spread: 68,
+      startVelocity: 58,
+      origin: { x: -0.02, y: 0.76 },
+      colors: colores,
+      shapes: formasConfeti,
+      scalar: 1.05,
+      ticks: 250,
+      gravity: 0.9,
+      drift: 0.3,
+      zIndex: 9999,
+      disableForReducedMotion: true,
+    });
+
+    // Cañón derecho → hacia la izquierda y arriba
+    void confetti({
+      particleCount: 34,
+      angle: 122,
+      spread: 68,
+      startVelocity: 58,
+      origin: { x: 1.02, y: 0.76 },
+      colors: colores,
+      shapes: formasConfeti,
+      scalar: 1.05,
+      ticks: 250,
+      gravity: 0.9,
+      drift: -0.3,
+      zIndex: 9999,
+      disableForReducedMotion: true,
+    });
+  };
+
+  // Estallido inicial generoso desde el centro + primer disparo desde los lados.
+  rafagaLados();
+  void confetti({
+    particleCount: 90,
+    spread: 110,
+    startVelocity: 50,
+    origin: { x: 0.5, y: 0.58 },
+    colors: colores,
+    shapes: formasConfeti,
+    scalar: 1.05,
+    ticks: 240,
+    gravity: 0.85,
+    zIndex: 9999,
+    disableForReducedMotion: true,
+  });
+
+  intervalo = window.setInterval(rafagaLados, 240);
+
+  fin = window.setTimeout(() => {
+    activo = false;
+    if (intervalo !== null) {
+      window.clearInterval(intervalo);
+      intervalo = null;
+    }
+  }, duracionMs);
+
+  return () => {
+    activo = false;
+    if (intervalo !== null) {
+      window.clearInterval(intervalo);
+      intervalo = null;
+    }
+    if (fin !== null) {
+      window.clearTimeout(fin);
+      fin = null;
+    }
+  };
+}
+
 /** Explosión temática al confirmar un voto. */
 export function lanzarConfettiVoto(eleccion: Eleccion, origen?: { x: number; y: number }) {
   if (typeof window === 'undefined' || prefiereMovimientoReducido()) return;

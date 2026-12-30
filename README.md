@@ -46,6 +46,13 @@ Funciona en dos momentos:
   - **Ocultar / mostrar nombres**: deja la gráfica más grande y el QR en formato destacado.
   - **Modo presentación**: oculta listas y QR y deja solo la gráfica gigante con los porcentajes a los lados. Se sale con el botón o con `Escape`.
   - **Pantalla completa** usando la Fullscreen API del navegador.
+- **Revelación Final manual (no guarda nada en Firestore):**
+  - Botones discretos **Revelar Azul 💙** y **Revelar Rosa 💗** en la barra superior, junto a **Modo presentación**.
+  - **Azul:** confeti continuo durante 5 segundos desde ambos lados de la pantalla en tonos azules (`#60A5FA`, `#3B82F6`, `#93C5FD`, `#FFFFFF`), audio `/audios/azul.mp3` y overlay gigante con el osito azul: **"¡Es un Niño! 💙"**.
+  - **Rosa:** confeti continuo durante 5 segundos desde ambos lados en tonos rosas (`#F472B6`, `#EC4899`, `#F9A8D4`, `#FFFFFF`), audio `/audios/rosa.mp3` y overlay gigante con la osita rosa: **"¡Es una Niña! 💗"**.
+  - Dentro del anuncio hay un botón **"🎉 Más confeti"** para relanzar una tanda extra y un botón **X** (también `Escape` o "Volver a la gráfica") para cerrar y regresar al tablero.
+  - El objeto `Audio` se guarda en un `useRef`: al cerrar o iniciar otra revelación, el audio anterior se detiene con `pause()` y `currentTime = 0` para que nunca se encimen.
+  - Los audios están en `public/audios/azul.mp3` y `public/audios/rosa.mp3`; puedes reemplazarlos por los tuyos manteniendo esos nombres.
 - Indicador de conexión (`En vivo`, `Conectando`, `Sin conexión`) y aviso visible si Firestore devuelve un error de permisos o red.
 
 ### Modo demo local (sin credenciales)
@@ -329,7 +336,8 @@ $env:CHROME_PATH="C:\Program Files\Google\Chrome\Application\chrome.exe"; npm ru
 │       ├── ResultadosDashboard.tsx   # Tablero, controles y tiempo real
 │       ├── GraficaVotos.tsx          # Dona Recharts + marcadores por equipo
 │       ├── ListaEquipo.tsx           # Columnas de invitados
-│       └── PanelQr.tsx               # QR dinámico
+│       ├── PanelQr.tsx               # QR dinámico
+│       └── RevelacionOverlay.tsx      # Anuncio final: ¡Es un Niño! / ¡Es una Niña!
 ├── config/
 │   └── evento.ts                # ⚙️ Configuración central del evento
 ├── lib/
@@ -345,7 +353,10 @@ $env:CHROME_PATH="C:\Program Files\Google\Chrome\Application\chrome.exe"; npm ru
 │   ├── favicon.svg
 │   ├── apple-touch-icon.png
 │   ├── og-image.png             # 1200×630 optimizada (~130 KB)
-│   └── musica.mp3               # Nana instrumental en bucle
+│   ├── musica.mp3               # Canción de la invitación (A Thousand Years)
+│   └── audios/
+│       ├── azul.mp3             # Audio de la revelación azul (¡Es un Niño!)
+│       └── rosa.mp3             # Audio de la revelación rosa (¡Es una Niña!)
 ├── scripts/
 │   ├── generate-music.mjs       # Síntesis + MP3
 │   ├── generate-og.mjs          # Render de la imagen Open Graph

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -17,9 +17,12 @@ import { Destello, Estrella, Patita } from '@/components/decoraciones/Decoracion
 import { GraficaVotos } from '@/components/resultados/GraficaVotos';
 import { ListaEquipo } from '@/components/resultados/ListaEquipo';
 import { PanelQr } from '@/components/resultados/PanelQr';
+import { RevelacionOverlay } from '@/components/resultados/RevelacionOverlay';
 import { evento } from '@/config/evento';
+import { iniciarConfettiRevelacion, limpiarConfetti } from '@/lib/confetti';
 import { EQUIPOS } from '@/lib/equipos';
 import { useVotos } from '@/lib/useVotos';
+import type { Eleccion } from '@/lib/votos';
 import { cn } from '@/lib/utils';
 
 interface BotonControlProps {
@@ -70,6 +73,73 @@ export function ResultadosDashboard() {
   const [modoPresentacion, setModoPresentacion] = useState(false);
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
 
+  // ── Revelación final (solo en el cliente; no se guarda nada en Firestore) ──
+  const [revelacion, setRevelacion] = useState<Eleccion | null>(null);
+  const audioRevelacionRef = useRef<HTMLAudioElement | null>(null);
+  const detenerConfettiRevelacionRef = useRef<(() => void) | null>(null);
+
+  /** Detiene el audio de la revelación de forma limpia (pause + currentTime = 0). */
+  const detenerAudioRevelacion = useCallback(() => {
+    const audio = audioRevelacionRef.current;
+    if (!audio) return;
+
+    audio.pause();
+    audio.currentTime = 0;
+    audioRevelacionRef.current = null;
+  }, []);
+
+  /** Detiene la generación de nuevas ráfagas de confeti de la revelación. */
+  const detenerConfettiRevelacion = useCallback(() => {
+    detenerConfettiRevelacionRef.current?.();
+    detenerConfettiRevelacionRef.current = null;
+  }, []);
+
+  /** Cierra el anuncio, detiene audio/confeti y regresa a la gráfica de apuestas. */
+  const cerrarRevelacion = useCallback(() => {
+    detenerConfettiRevelacion();
+    detenerAudioRevelacion();
+    setRevelacion(null);
+  }, [detenerAudioRevelacion, detenerConfettiRevelacion]);
+
+  /**
+   * Inicia la revelación final del equipo elegido:
+   *  1. Detiene cualquier audio anterior (pause + currentTime = 0).
+   *  2. Reproduce /audios/azul.mp3 o /audios/rosa.mp3.
+   *  3. Lanza confeti continuo desde ambos lados durante 5 segundos.
+   *  4. Muestra el overlay gigante con el osito y el mensaje.
+   */
+  const iniciarRevelacion = useCallback(
+    (eleccion: Eleccion) => {
+      detenerAudioRevelacion();
+      detenerConfettiRevelacion();
+      limpiarConfetti();
+
+      setRevelacion(eleccion);
+
+      const rutaAudio = eleccion === 'nino' ? '/audios/azul.mp3' : '/audios/rosa.mp3';
+      const audio = new Audio(rutaAudio);
+      audio.preload = 'auto';
+      audioRevelacionRef.current = audio;
+
+      const reproduccion = audio.play();
+      if (reproduccion) {
+        reproduccion.catch((error: unknown) => {
+          console.warn('[revelación] No se pudo reproducir el audio:', error);
+        });
+      }
+
+      detenerConfettiRevelacionRef.current = iniciarConfettiRevelacion(eleccion, 5000);
+    },
+    [detenerAudioRevelacion, detenerConfettiRevelacion],
+  );
+
+  /** Botón "🎉 Más confeti": relanza una tanda extra sin tocar el audio. */
+  const lanzarMasConfeti = useCallback(() => {
+    if (!revelacion) return;
+    detenerConfettiRevelacion();
+    detenerConfettiRevelacionRef.current = iniciarConfettiRevelacion(revelacion, 4500);
+  }, [detenerConfettiRevelacion, revelacion]);
+
   // Sincroniza el estado con la Fullscreen API.
   useEffect(() => {
     const alCambiar = () => setPantallaCompleta(Boolean(document.fullscreenElement));
@@ -77,9 +147,9 @@ export function ResultadosDashboard() {
     return () => document.removeEventListener('fullscreenchange', alCambiar);
   }, []);
 
-  // Permite salir del modo presentación con Escape.
+  // Permite salir del modo presentación con Escape (si no hay revelación abierta).
   useEffect(() => {
-    if (!modoPresentacion) return;
+    if (!modoPresentacion || revelacion) return;
     const alPulsar = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !document.fullscreenElement) {
         setModoPresentacion(false);
@@ -87,7 +157,43 @@ export function ResultadosDashboard() {
     };
     window.addEventListener('keydown', alPulsar);
     return () => window.removeEventListener('keydown', alPulsar);
-  }, [modoPresentacion]);
+  }, [modoPresentacion, revelacion]);
+
+  // Escape también cierra la revelación final.
+  useEffect(() => {
+    if (!revelacion) return;
+    const alPulsar = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cerrarRevelacion();
+    };
+    window.addEventListener('keydown', alPulsar);
+    return () => window.removeEventListener('keydown', alPulsar);
+  }, [revelacion, cerrarRevelacion]);
+
+  // Bloquea el scroll de la página mientras el anuncio está abierto.
+  useEffect(() => {
+    if (!revelacion) return;
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflowAnterior;
+    };
+  }, [revelacion]);
+
+  // Limpieza al desmontar: detiene audio, confeti y cualquier temporizador pendiente.
+  useEffect(() => {
+    return () => {
+      detenerConfettiRevelacionRef.current?.();
+      detenerConfettiRevelacionRef.current = null;
+      limpiarConfetti();
+
+      const audio = audioRevelacionRef.current;
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+        audioRevelacionRef.current = null;
+      }
+    };
+  }, []);
 
   const alternarPantallaCompleta = async () => {
     try {
@@ -230,6 +336,33 @@ export function ResultadosDashboard() {
               activo={modoPresentacion}
             />
 
+            {/* Revelación final: botones discretos, solo se activan al pulsarlos */}
+            <button
+              type="button"
+              onClick={() => iniciarRevelacion('nino')}
+              title="Lanzar la revelación azul: ¡Es un Niño! 💙"
+              className="inline-flex items-center gap-1.5 rounded-full border border-nino-200/70 bg-white/70 px-3 py-2 text-[10px] font-extrabold tracking-wide text-nino-900 shadow-sm backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-nino-300 hover:bg-nino-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-nino-200 sm:text-[11px] lg:px-3.5 lg:py-2.5"
+            >
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-nino-400 shadow-[0_0_0_3px_rgba(125,211,252,0.35)]"
+              />
+              Revelar Azul 💙
+            </button>
+
+            <button
+              type="button"
+              onClick={() => iniciarRevelacion('nina')}
+              title="Lanzar la revelación rosa: ¡Es una Niña! 💗"
+              className="inline-flex items-center gap-1.5 rounded-full border border-nina-200/70 bg-white/70 px-3 py-2 text-[10px] font-extrabold tracking-wide text-nina-900 shadow-sm backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-nina-300 hover:bg-nina-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-nina-200 sm:text-[11px] lg:px-3.5 lg:py-2.5"
+            >
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-nina-400 shadow-[0_0_0_3px_rgba(249,168,212,0.4)]"
+              />
+              Revelar Rosa 💗
+            </button>
+
             <BotonControl
               onClick={alternarPantallaCompleta}
               icono={
@@ -339,6 +472,19 @@ export function ResultadosDashboard() {
           )}
         </AnimatePresence>
       </motion.div>
+
+      {/* Anuncio gigante de la Revelación Final (por encima de todo el tablero) */}
+      <AnimatePresence>
+        {revelacion && (
+          <RevelacionOverlay
+            key={revelacion}
+            eleccion={revelacion}
+            onCerrar={cerrarRevelacion}
+            onMasConfeti={lanzarMasConfeti}
+            onRevelar={iniciarRevelacion}
+          />
+        )}
+      </AnimatePresence>
     </main>
   );
 }
