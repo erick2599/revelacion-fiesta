@@ -65,8 +65,15 @@ export function VoterPass({ voto, onRegistrarOtro }: VoterPassProps) {
                 Pase oficial de equipo
               </p>
 
-              <h3 className="mt-2 font-display text-[1.9rem] font-black leading-tight tracking-tight text-cacao sm:text-4xl">
-                ¡Voto registrado!
+              <h3
+                className={cn(
+                  'mt-2 font-display font-black leading-tight tracking-tight text-cacao',
+                  voto.duplicado
+                    ? 'text-[1.6rem] sm:text-[2rem]'
+                    : 'text-[1.9rem] sm:text-4xl',
+                )}
+              >
+                {voto.duplicado ? '¡Ya teníamos registrado tu voto!' : '¡Voto registrado!'}
               </h3>
 
               <p

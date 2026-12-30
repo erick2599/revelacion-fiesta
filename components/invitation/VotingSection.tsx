@@ -165,25 +165,30 @@ export function VotingSection() {
     setEnviando(true);
 
     try {
-      const voto = await registrarVoto({
+      const { voto, duplicado } = await registrarVoto({
         nombre: nombreNormalizado,
         apellido: apellidoNormalizado,
         eleccion,
       });
 
+      // Si ya existía un voto con ese nombre y apellido, `voto` es el registro
+      // original (con su elección) y `duplicado` es true. En ambos casos se
+      // guarda el pase en localStorage para mostrarlo y recordarlo al recargar.
       const guardado: VotoGuardado = {
         id: voto.id,
-        nombre: nombreNormalizado,
-        apellido: apellidoNormalizado,
-        eleccion,
+        nombre: voto.nombre,
+        apellido: voto.apellido,
+        eleccion: voto.eleccion,
         createdAt: voto.createdAt?.toISOString() ?? new Date().toISOString(),
+        duplicado,
       };
 
       guardarVotoLocal(guardado);
       setVotoGuardado(guardado);
       setMostrarFormulario(false);
 
-      // Confeti temático desde el botón de confirmación.
+      // Confeti temático desde el botón de confirmación (con el color del equipo
+      // del voto registrado, que puede ser distinto si ya existía).
       const rect = botonEnviarRef.current?.getBoundingClientRect();
       const origen = rect
         ? {
@@ -191,9 +196,9 @@ export function VotingSection() {
             y: (rect.top + rect.height / 2) / window.innerHeight,
           }
         : undefined;
-      lanzarConfettiVoto(eleccion, origen);
+      lanzarConfettiVoto(voto.eleccion, origen);
 
-      // Llevamos la vista al pase recién creado.
+      // Llevamos la vista al pase (nuevo o recuperado).
       window.setTimeout(() => {
         paseRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 320);

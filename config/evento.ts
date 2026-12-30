@@ -63,15 +63,15 @@ export const evento = {
   /**
    * Fecha y hora de inicio para la cuenta regresiva y Google Calendar.
    * Formato: AAAA-MM-DDTHH:MM:SS con la zona horaria del evento.
-   * El Salvador usa UTC-06:00. Ejemplo: "2027-01-17T16:00:00-06:00"
+   * El Salvador usa UTC-06:00. Ejemplo: "2027-01-17T15:30:00-06:00"
    */
-  fechaISO: '2027-01-17T16:00:00-06:00',
+  fechaISO: '2027-01-17T15:30:00-06:00',
 
   /**
    * Hora que se muestra en la invitación.
-   * Ejemplo: "4:00 PM"
+   * Ejemplo: "3:30 PM"
    */
-  horaTexto: '4:00 PM',
+  horaTexto: '3:30 PM',
 
   /**
    * Nombre del lugar donde será la fiesta.

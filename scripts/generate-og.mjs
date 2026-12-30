@@ -32,7 +32,7 @@ function escaparHtml(texto) {
     .replaceAll('"', '&quot;');
 }
 
-const fechaISO = leerTexto('fechaISO', '2027-02-20T16:00:00');
+const fechaISO = leerTexto('fechaISO', '2027-01-17T15:30:00-06:00');
 const [fechaParte] = fechaISO.split('T');
 const [anio, mes, dia] = fechaParte.split('-');
 const fechaCorta = anio && mes && dia ? `${dia} · ${mes} · ${anio}` : fechaParte;
@@ -55,7 +55,7 @@ const datos = {
   celebracion: leerTexto('celebracion', 'Gender Reveal'),
   frase: leerTexto('frase', '¿Será niño o será niña? Acompáñanos a descubrir este dulce secreto.'),
   fechaCorta,
-  horaTexto: leerTexto('horaTexto', '4:00 PM'),
+  horaTexto: leerTexto('horaTexto', '3:30 PM'),
   nombresHtml: construirNombresHtml(nombresPapas),
 };
 

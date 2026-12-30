@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -26,6 +27,13 @@ export interface NuevoVoto {
   eleccion: Eleccion;
 }
 
+export interface ResultadoRegistroVoto {
+  /** Documento creado o, si ya existía, el voto que ya estaba registrado. */
+  voto: Voto;
+  /** true cuando ya existía un voto con el mismo nombre y apellido. */
+  duplicado: boolean;
+}
+
 export const COLECCION_VOTOS = 'votos';
 
 /* ──────────────────────────────────────────────────────────────
@@ -34,6 +42,28 @@ export const COLECCION_VOTOS = 'votos';
 
 function esEleccionValida(valor: unknown): valor is Eleccion {
   return valor === 'nino' || valor === 'nina';
+}
+
+/**
+ * Normaliza un nombre o apellido para compararlo:
+ *  - trim(): elimina espacios al inicio y al final.
+ *  - toLowerCase(): ignora mayúsculas y minúsculas.
+ *
+ * No se quitan tildes: "José" y "Jose" se consideran nombres distintos.
+ */
+export function normalizarParaComparar(valor: string): string {
+  return valor.trim().toLowerCase();
+}
+
+/** true si dos votos tienen el mismo nombre y apellido normalizados. */
+export function mismoNombreYApellido(
+  a: Pick<Voto, 'nombre' | 'apellido'>,
+  b: Pick<Voto, 'nombre' | 'apellido'>,
+): boolean {
+  return (
+    normalizarParaComparar(a.nombre) === normalizarParaComparar(b.nombre) &&
+    normalizarParaComparar(a.apellido) === normalizarParaComparar(b.apellido)
+  );
 }
 
 function normalizarVoto(id: string, data: DocumentData): Voto | null {
@@ -117,24 +147,36 @@ function guardarVotosDemo(votos: Voto[]) {
   }
 }
 
-async function registrarVotoDemo(voto: NuevoVoto): Promise<Voto> {
+async function registrarVotoDemo(voto: NuevoVoto): Promise<ResultadoRegistroVoto> {
   // Pequeña espera para que la UI muestre su estado de carga.
   await new Promise((resolve) => setTimeout(resolve, 450));
 
+  const nombre = voto.nombre.trim();
+  const apellido = voto.apellido.trim();
+  const votosActuales = leerVotosDemo();
+
+  // Evitamos duplicados con el mismo nombre y apellido normalizados.
+  const existente = votosActuales.find((registrado) =>
+    mismoNombreYApellido(registrado, { nombre, apellido }),
+  );
+  if (existente) {
+    return { voto: existente, duplicado: true };
+  }
+
   const nuevo: Voto = {
     id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    nombre: voto.nombre,
-    apellido: voto.apellido,
+    nombre,
+    apellido,
     eleccion: voto.eleccion,
     createdAt: new Date(),
   };
 
-  guardarVotosDemo([...leerVotosDemo(), nuevo]);
+  guardarVotosDemo([...votosActuales, nuevo]);
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(DEMO_EVENT));
   }
-  return nuevo;
+  return { voto: nuevo, duplicado: false };
 }
 
 function suscribirVotosDemo(onData: (votos: Voto[]) => void): () => void {
@@ -167,25 +209,51 @@ function suscribirVotosDemo(onData: (votos: Voto[]) => void): () => void {
 
 /**
  * Registra un voto en la colección `votos` de Cloud Firestore.
- * Campos: nombre, apellido, eleccion y createdAt (serverTimestamp).
+ *
+ * Antes de crear el documento consulta los votos existentes y compara
+ * nombre + apellido normalizados (trim + minúsculas):
+ *  - Si ya existe un voto con ese nombre y apellido, NO llama a `addDoc`
+ *    y devuelve el voto existente con `duplicado: true` (conservando su
+ *    elección original).
+ *  - Si no existe, crea el documento con `addDoc` y `serverTimestamp()`.
+ *
+ * Nota: leemos la colección y comparamos en el cliente porque Firestore
+ * no permite búsquedas case-insensitive sin un campo adicional; para una
+ * fiesta el volumen de votos es pequeño y las reglas ya permiten lectura.
  */
-export async function registrarVoto(voto: NuevoVoto): Promise<Voto> {
+export async function registrarVoto(voto: NuevoVoto): Promise<ResultadoRegistroVoto> {
   const db = obtenerDb();
   if (!db) return registrarVotoDemo(voto);
 
+  const nombre = voto.nombre.trim();
+  const apellido = voto.apellido.trim();
+
+  // 1) ¿Ya existe un voto con el mismo nombre y apellido?
+  const existentes = await getDocs(collection(db, COLECCION_VOTOS));
+  for (const documento of existentes.docs) {
+    const registrado = mapearDocumento(documento);
+    if (registrado && mismoNombreYApellido(registrado, { nombre, apellido })) {
+      return { voto: registrado, duplicado: true };
+    }
+  }
+
+  // 2) No existe: creamos un documento nuevo.
   const referencia = await addDoc(collection(db, COLECCION_VOTOS), {
-    nombre: voto.nombre,
-    apellido: voto.apellido,
+    nombre,
+    apellido,
     eleccion: voto.eleccion,
     createdAt: serverTimestamp(),
   });
 
   return {
-    id: referencia.id,
-    nombre: voto.nombre,
-    apellido: voto.apellido,
-    eleccion: voto.eleccion,
-    createdAt: new Date(),
+    voto: {
+      id: referencia.id,
+      nombre,
+      apellido,
+      eleccion: voto.eleccion,
+      createdAt: new Date(),
+    },
+    duplicado: false,
   };
 }
 

@@ -27,7 +27,7 @@ const jakarta = Plus_Jakarta_Sans({
 /**
  * Metadatos para compartir por WhatsApp / redes:
  *  - Título: "Revelación de Género — Erick & Krissia"
- *  - Descripción: "Domingo 17 de enero, 4:00 PM • ¡Entra a nuestra invitación, descubre tu misión y deja tu voto!"
+ *  - Descripción: "Domingo 17 de enero, 3:30 PM • ¡Entra a nuestra invitación, descubre tu misión y deja tu voto!"
  */
 const tituloCompartir = tituloEvento;
 const descripcion = `Domingo 17 de enero, ${evento.horaTexto} • ¡Entra a nuestra invitación, descubre tu misión y deja tu voto!`;

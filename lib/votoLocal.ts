@@ -10,6 +10,11 @@ export interface VotoGuardado {
   apellido: string;
   eleccion: Eleccion;
   createdAt: string;
+  /**
+   * true cuando el pase corresponde a un voto que ya estaba registrado
+   * (mismo nombre y apellido) y por eso no se creó un documento nuevo.
+   */
+  duplicado: boolean;
 }
 
 export function leerVotoGuardado(): VotoGuardado | null {
@@ -35,6 +40,8 @@ export function leerVotoGuardado(): VotoGuardado | null {
       apellido: registro.apellido,
       eleccion: registro.eleccion,
       createdAt: typeof registro.createdAt === 'string' ? registro.createdAt : '',
+      // Los pases guardados antes de esta validación no tienen el campo.
+      duplicado: registro.duplicado === true,
     };
   } catch {
     return null;

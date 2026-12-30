@@ -27,13 +27,14 @@ Funciona en dos momentos:
   - Tarjetas grandes e interactivas de **Team Niño** (azul) y **Team Niña** (rosa), con brillo, elevación e indicador al seleccionar.
   - Cada tarjeta muestra la misión de regalo del equipo: **🧸 Misión: Traer pañales (Pampers)** para Team Niño y **🎀 Misión: Traer toallitas húmedas** para Team Niña.
   - Inputs obligatorios de **Nombre** y **Apellido**; la primera letra de cada palabra se normaliza a mayúscula (ej. `jUAN   carlos` → `Juan Carlos`).
+  - **Sin votos duplicados:** antes de llamar a `addDoc` se comparan nombre y apellido normalizados (trim + minúsculas). Si la persona ya votó, no se crea otro documento: se recupera su voto original, se guarda en `localStorage` y se muestra su pase con el mensaje **"¡Ya teníamos registrado tu voto!"**.
   - Guarda el voto en Firestore (`votos`) y un flag en `localStorage`.
 - **Pase de invitado** tipo boleto, pensado para captura de pantalla:
   - *"¡Voto registrado, [Nombre] [Apellido]! Eres oficialmente Team Niño / Team Niña"*.
   - Recuadro destacado con borde punteado que muestra dinámicamente la misión de regalo según el equipo votado.
   - Tarjeta destacada del **Álbum Compartido de Google Fotos** con el botón **"📸 Subir fotos y videos de la fiesta"**.
   - Botón discreto **"Registrar el voto de otro acompañante"** para familias que comparten celular.
-- Metadatos **Open Graph / Twitter Card** con el título *"Revelación de Género — Erick & Krissia"* y la descripción *"Domingo 17 de enero, 4:00 PM • ¡Entra a nuestra invitación, descubre tu misión y deja tu voto!"*, más la imagen `public/og-image.png` (1200×630) optimizada para WhatsApp.
+- Metadatos **Open Graph / Twitter Card** con el título *"Revelación de Género — Erick & Krissia"* y la descripción *"Domingo 17 de enero, 3:30 PM • ¡Entra a nuestra invitación, descubre tu misión y deja tu voto!"*, más la imagen `public/og-image.png` (1200×630) optimizada para WhatsApp.
 
 ### Tablero en vivo (`/resultados`)
 
@@ -221,8 +222,8 @@ export const evento = {
   // 1. Datos principales
   nombresPapas: 'Erick & Krissia',                    // ej. "Nombre de Mamá & Nombre de Papá"
   fechaTexto: 'Domingo 17 de enero de 2027',
-  fechaISO: '2027-01-17T16:00:00-06:00',             // hora local El Salvador (UTC-6)
-  horaTexto: '4:00 PM',
+  fechaISO: '2027-01-17T15:30:00-06:00',             // hora local El Salvador (UTC-6)
+  horaTexto: '3:30 PM',
   nombreLugar: 'Casa de padres',
   direccionLugar: '',                                // opcional
   ciudadLugar: '',                                   // opcional
@@ -374,7 +375,8 @@ $env:CHROME_PATH="C:\Program Files\Google\Chrome\Application\chrome.exe"; npm ru
 
 - `VotingSection` lee `localStorage['gender-reveal-ositos:voto']` al montar. Si existe, muestra directamente el pase.
 - Al confirmar: valida equipo + nombre + apellido, normaliza con `capitalizarNombre`, llama a `registrarVoto()` y guarda el flag con `guardarVotoLocal()`.
-- `registrarVoto()` usa `addDoc(collection(db, 'votos'), { nombre, apellido, eleccion, createdAt: serverTimestamp() })`.
+- `registrarVoto()` primero consulta los votos existentes y compara `nombre` + `apellido` con `trim().toLowerCase()`. Si encuentra una coincidencia devuelve `{ voto: existente, duplicado: true }` sin ejecutar `addDoc`; si no, crea el documento con `addDoc(collection(db, 'votos'), { nombre, apellido, eleccion, createdAt: serverTimestamp() })` y devuelve `{ voto, duplicado: false }`.
+- El pase guarda el campo `duplicado` en `localStorage`; cuando es `true`, el título del pase muestra *"¡Ya teníamos registrado tu voto!"* y conserva la elección original del invitado.
 - **Registrar otro acompañante** limpia el formulario y permite emitir otro voto desde el mismo dispositivo; el pase y el flag se actualizan al nuevo invitado.
 - El pase muestra nombre completo, equipo, fecha, lugar y un código corto derivado del ID del documento.
 
